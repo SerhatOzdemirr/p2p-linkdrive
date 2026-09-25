@@ -45,8 +45,8 @@ function CtrlBtn({ onClick, variant = 'gray', children, label }) {
 
 export default function Call({
   dcReady,
-  callState, withVideo, muted, camOff, sharing, localStream, remoteStream, error,
-  startCall, acceptCall, declineCall, endCall, toggleMute, toggleCam, toggleScreenShare,
+  callState, withVideo, muted, camOff, sharing, captionsOn, remoteCaption, localStream, remoteStream, error,
+  startCall, acceptCall, declineCall, endCall, toggleMute, toggleCam, toggleScreenShare, toggleCaptions,
 }) {
   const fsRef = useRef(null)
   const [isFs, setIsFs] = useState(false)
@@ -138,6 +138,13 @@ export default function Call({
               className="absolute top-2 right-2 w-10 h-10 flex items-center justify-center rounded-full bg-black/50 hover:bg-black/70 text-white backdrop-blur transition-colors">
               {isFs ? <IconMinimize /> : <IconMaximize />}
             </button>
+
+            {/* Canlı altyazı — karşı taraftan gelen konuşma metni */}
+            {remoteCaption && (
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[90%] px-3 py-1.5 rounded-lg bg-black/70 backdrop-blur text-white text-sm text-center leading-snug">
+                {remoteCaption}
+              </div>
+            )}
           </div>
 
           {/* Kontrol çubuğu */}
@@ -153,6 +160,9 @@ export default function Call({
             )}
             <CtrlBtn onClick={toggleScreenShare} variant={sharing ? 'blue' : 'gray'} label={sharing ? 'Paylaşımı durdur' : 'Ekran paylaş'}>
               <IconScreen />
+            </CtrlBtn>
+            <CtrlBtn onClick={toggleCaptions} variant={captionsOn ? 'blue' : 'gray'} label={captionsOn ? 'Altyazıyı kapat' : 'Altyazı (konuşmamı yaz)'}>
+              <span className="text-[11px] font-bold tracking-tight">CC</span>
             </CtrlBtn>
             <CtrlBtn onClick={endCall} variant="danger" label="Bitir"><IconPhoneOff /></CtrlBtn>
           </div>

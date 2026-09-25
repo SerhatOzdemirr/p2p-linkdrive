@@ -10,10 +10,15 @@ export function useCall({ dcReady, peerRef, sendEncrypted, registerMessageHandle
   const [remoteStream, setRemoteStream] = useState(null)
   const [error, setError]           = useState('')
   const [sharing, setSharing]       = useState(false) // ekran paylaşımı
+  const [captionsOn, setCaptionsOn] = useState(false) // benim konuşmam yazıya çevriliyor
+  const [remoteCaption, setRemoteCaption] = useState('') // karşı taraftan gelen altyazı
 
   const localStreamRef   = useRef(null)
   const incomingVideoRef = useRef(false)
   const screenStreamRef  = useRef(null)
+  const recognitionRef   = useRef(null)
+  const captionsOnRef    = useRef(false)
+  const captionTimerRef  = useRef(null)
 
   // Arama: eşleşmeyen (varsayılan) track'ler buraya gelir
   useEffect(() => {
@@ -41,12 +46,50 @@ export function useCall({ dcReady, peerRef, sendEncrypted, registerMessageHandle
 
   function endCallLocal() {
     stopScreenLocal()
+    stopRecognition()
     peerRef.current?.stopLocalTracks()
     cleanupLocal()
     setRemoteStream(null)
+    setRemoteCaption('')
     setCallState('idle')
     setMuted(false)
     setCamOff(false)
+  }
+
+  // ── Canlı altyazı (Web Speech API — kendi konuşmamı yazıya çevirip gönderirim) ──
+  function startRecognition() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SR) { setError('Tarayıcı altyazıyı desteklemiyor (Chrome öner).'); return false }
+    const rec = new SR()
+    rec.lang           = 'tr-TR'
+    rec.continuous     = true
+    rec.interimResults = true
+    rec.onresult = (e) => {
+      let text = ''
+      for (let i = e.resultIndex; i < e.results.length; i++) text += e.results[i][0].transcript
+      text = text.trim()
+      if (text) sendEncrypted({ type: 'CAPTION', text })
+    }
+    rec.onend = () => { if (captionsOnRef.current) { try { rec.start() } catch {} } } // otomatik durursa yeniden başlat
+    rec.onerror = () => {}
+    recognitionRef.current = rec
+    try { rec.start() } catch {}
+    return true
+  }
+
+  function stopRecognition() {
+    const rec = recognitionRef.current
+    recognitionRef.current = null
+    captionsOnRef.current = false
+    setCaptionsOn(false)
+    try { rec?.stop() } catch {}
+  }
+
+  function toggleCaptions() {
+    if (captionsOn) { stopRecognition(); sendEncrypted({ type: 'CAPTION', text: '' }); return }
+    if (!startRecognition()) return
+    captionsOnRef.current = true
+    setCaptionsOn(true)
   }
 
   // ── Aksiyonlar ────────────────────────────────────────────────────────────
@@ -154,15 +197,21 @@ export function useCall({ dcReady, peerRef, sendEncrypted, registerMessageHandle
     else if (msg.type === 'CALL_END') {
       endCallLocal()
     }
+    else if (msg.type === 'CAPTION') {
+      setRemoteCaption(msg.text || '')
+      clearTimeout(captionTimerRef.current)
+      if (msg.text) captionTimerRef.current = setTimeout(() => setRemoteCaption(''), 4000)
+    }
   }, []) // eslint-disable-line
 
   useEffect(() => {
-    ['CALL_REQUEST', 'CALL_ACCEPT', 'CALL_END']
+    ['CALL_REQUEST', 'CALL_ACCEPT', 'CALL_END', 'CAPTION']
       .forEach(t => registerMessageHandler(t, handleMessage))
   }, []) // eslint-disable-line
 
   return {
-    callState, withVideo, muted, camOff, sharing, localStream, remoteStream, error,
-    startCall, acceptCall, declineCall, endCall, toggleMute, toggleCam, toggleScreenShare,
+    callState, withVideo, muted, camOff, sharing, captionsOn, remoteCaption,
+    localStream, remoteStream, error,
+    startCall, acceptCall, declineCall, endCall, toggleMute, toggleCam, toggleScreenShare, toggleCaptions,
   }
 }
