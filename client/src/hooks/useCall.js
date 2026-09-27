@@ -57,32 +57,53 @@ export function useCall({ dcReady, peerRef, sendEncrypted, registerMessageHandle
   }
 
   // ── Canlı altyazı (Web Speech API — kendi konuşmamı yazıya çevirip gönderirim) ──
-  function startRecognition() {
+  function makeRecognition() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition
-    if (!SR) { setError('Tarayıcı altyazıyı desteklemiyor (Chrome öner).'); return false }
+    if (!SR) return null
     const rec = new SR()
     rec.lang           = 'tr-TR'
     rec.continuous     = true
     rec.interimResults = true
+    rec.maxAlternatives = 1
     rec.onresult = (e) => {
       let text = ''
       for (let i = e.resultIndex; i < e.results.length; i++) text += e.results[i][0].transcript
       text = text.trim()
       if (text) sendEncrypted({ type: 'CAPTION', text })
     }
-    rec.onend = () => { if (captionsOnRef.current) { try { rec.start() } catch {} } } // otomatik durursa yeniden başlat
-    rec.onerror = () => {}
+    // Tanıma her durduğunda (duraklama/timeout) kısa gecikmeyle YENİDEN başlat
+    rec.onend = () => {
+      if (!captionsOnRef.current) return
+      setTimeout(() => {
+        if (!captionsOnRef.current) return
+        try { rec.start() } catch { /* zaten çalışıyorsa */ }
+      }, 250)
+    }
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        setError('Mikrofon izni yok — altyazı açılamadnı.')
+        stopRecognition()
+      }
+      // 'no-speech' / 'network' / 'aborted' → onend restart eder
+    }
+    return rec
+  }
+
+  function startRecognition() {
+    const rec = makeRecognition()
+    if (!rec) { setError('Tarayıcı altyazıyı desteklemiyor (Chrome öner).'); return false }
     recognitionRef.current = rec
+    captionsOnRef.current = true
     try { rec.start() } catch {}
     return true
   }
 
   function stopRecognition() {
+    captionsOnRef.current = false // onend restart etmesin
     const rec = recognitionRef.current
     recognitionRef.current = null
-    captionsOnRef.current = false
     setCaptionsOn(false)
-    try { rec?.stop() } catch {}
+    if (rec) { rec.onend = null; try { rec.abort() } catch {} }
   }
 
   function toggleCaptions() {

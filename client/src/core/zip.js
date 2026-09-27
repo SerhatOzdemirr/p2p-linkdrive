@@ -1,6 +1,19 @@
 // core/zip.js — alınan dosyaları tek ZIP'e paketle (çoklu indirme bloğunu aşar)
 import { isHeicName, heicToBlob } from './heic.js'
 
+// Klasör gönderme: File[]'ı yapıyı koruyarak (webkitRelativePath) tek ZIP Blob'una paketle
+export async function zipFilesToBlob(files, onProgress) {
+  const JSZip = (await import('jszip')).default
+  const zip   = new JSZip()
+  for (const f of files) {
+    zip.file(f._relPath || f.webkitRelativePath || f.name, f, { compression: 'STORE' })
+  }
+  return zip.generateAsync(
+    { type: 'blob', compression: 'STORE' },
+    (meta) => onProgress?.(meta.percent),
+  )
+}
+
 export async function zipAndDownload(files, { convertHeicToJpg = false, onProgress } = {}) {
   const JSZip = (await import('jszip')).default
   const zip   = new JSZip()

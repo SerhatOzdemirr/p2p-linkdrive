@@ -36,6 +36,7 @@ export function useFileTransfer({ dcReady, dcRef, sendEncrypted, registerMessage
   // ── Ortak state ─────────────────────────────────────────────────────────
   const [dragOver, setDragOver]           = useState(false)
   const [resumeRequest, setResumeRequest] = useState(null) // { id, fromChunk, name, size } — sayfa yenilenmiş, dosyayı tekrar seç
+  const [zippingFolder, setZippingFolder] = useState(null) // { name, pct } — klasör paketleniyor
 
   // ── Ref'ler ─────────────────────────────────────────────────────────────
   const incoming           = useRef({})
@@ -490,24 +491,72 @@ export function useFileTransfer({ dcReady, dcRef, sendEncrypted, registerMessage
   }
 
   // ── Drop / input ────────────────────────────────────────────────────────
-  function handleDrop(e) {
-    e.preventDefault()
+  // Klasör dosyalarını yapıyı koruyarak ZIP'le + kuyruğa al
+  async function zipAndEnqueue(files, folderName) {
+    setSendError('')
+    try {
+      const { zipFilesToBlob } = await import('../core/zip.js')
+      setZippingFolder({ name: folderName, pct: 0 })
+      const blob = await zipFilesToBlob(files, (pct) => setZippingFolder({ name: folderName, pct }))
+      setZippingFolder(null)
+      enqueueFiles([new File([blob], `${folderName}.zip`, { type: 'application/zip' })])
+    } catch {
+      setZippingFolder(null)
+      setSendError('Klasör paketlenemedi.')
+    }
+  }
+
+  // Sürüklenen öğelerden dosyaları (klasörler dahil, recursive) topla
+  async function collectDropped(dataTransfer) {
+    const roots = [...(dataTransfer.items || [])].map(i => i.webkitGetAsEntry?.()).filter(Boolean)
+    if (!roots.length) return { files: [...dataTransfer.files], folderName: null }
+    const files = []
+    let folderName = null
+    const walk = async (entry, path) => {
+      if (entry.isFile) {
+        const file = await new Promise((res, rej) => entry.file(res, rej))
+        file._relPath = path + file.name
+        files.push(file)
+      } else if (entry.isDirectory) {
+        if (!folderName) folderName = entry.name
+        const reader = entry.createReader()
+        const readAll = () => new Promise(res => reader.readEntries(res, () => res([])))
+        let batch
+        do { batch = await readAll(); for (const e of batch) await walk(e, path + entry.name + '/') } while (batch.length)
+      }
+    }
+    for (const r of roots) await walk(r, '')
+    return { files, folderName }
+  }
+
+  // Pencerenin herhangi bir yerine bırakma
+  async function processDrop(dataTransfer) {
     setDragOver(false)
     setSendError('')
-    const items = [...(e.dataTransfer.items || [])]
-    const hasDir = items.some(item => item.webkitGetAsEntry?.()?.isDirectory)
-    if (hasDir) {
-      setSendError('Klasör gönderilemez — önce ZIP\'leyin.')
-      return
-    }
-    const files = [...e.dataTransfer.files]
-    if (files.length) enqueueFiles(files)
+    const { files, folderName } = await collectDropped(dataTransfer)
+    if (!files.length) return
+    if (folderName) await zipAndEnqueue(files, folderName) // klasör → ZIP
+    else enqueueFiles(files)                                // düz dosyalar
+  }
+
+  function handleDrop(e) {
+    e.preventDefault()
+    processDrop(e.dataTransfer)
   }
 
   function handleInput(e) {
     const files = [...e.target.files]
     if (files.length) enqueueFiles(files)
     e.target.value = ''
+  }
+
+  // Klasör seçici (input webkitdirectory)
+  async function handleFolderInput(e) {
+    const files = [...e.target.files]
+    e.target.value = ''
+    if (!files.length) return
+    const folderName = (files[0].webkitRelativePath || 'klasor').split('/')[0] || 'klasor'
+    await zipAndEnqueue(files, folderName)
   }
 
   function cancelTransfer() {
@@ -552,9 +601,9 @@ export function useFileTransfer({ dcReady, dcRef, sendEncrypted, registerMessage
     incomingMeta, recvProgress, recvSpeed, recvEta,
     // Ortak UI
     dragOver, setDragOver,
-    resumeRequest,
+    resumeRequest, zippingFolder,
     // Aksiyonlar
-    handleDrop, handleInput, handleResumeFile, dismissResume,
+    handleDrop, handleInput, handleFolderInput, handleResumeFile, dismissResume, processDrop,
     cancelTransfer,
     acceptFile, declineFile, acceptAll, autoAccept, disableAutoAccept,
     removeFromQueue,

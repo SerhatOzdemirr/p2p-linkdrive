@@ -245,17 +245,39 @@ export default function FileTransfer({
   waitingAccept, queuedFiles, batchTotal, batchDone,
   pendingFiles, receivedFiles,
   incomingMeta, recvProgress, recvSpeed, recvEta,
-  dragOver, setDragOver, resumeRequest,
-  handleDrop, handleInput, handleResumeFile, dismissResume,
+  dragOver, setDragOver, resumeRequest, zippingFolder,
+  handleDrop, handleInput, handleFolderInput, handleResumeFile, dismissResume,
   cancelTransfer,
   acceptFile, declineFile, acceptAll, autoAccept, disableAutoAccept, removeFromQueue,
   onEditFile,
 }) {
-  const off = !dcReady || sending || !!waitingAccept
+  const off = !dcReady || sending || !!waitingAccept || !!zippingFolder
 
   return (
     <div className="w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-4 flex flex-col gap-4">
-      <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold uppercase tracking-wider">Dosya Transferi</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-gray-500 dark:text-gray-400 font-semibold uppercase tracking-wider">Dosya Transferi</p>
+        {/* Klasör gönder */}
+        <label className={`flex items-center gap-1 text-xs font-semibold rounded-lg px-2.5 py-1 transition-colors ${
+          off ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 cursor-not-allowed'
+              : 'bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 cursor-pointer'}`}>
+          📁 Klasör
+          <input type="file" webkitdirectory="" directory="" multiple className="hidden" onChange={handleFolderInput} disabled={off} />
+        </label>
+      </div>
+
+      {/* Klasör paketleniyor */}
+      {zippingFolder && (
+        <div className="flex flex-col gap-1.5 bg-gray-100 dark:bg-gray-800 rounded-xl p-3">
+          <div className="flex justify-between text-xs">
+            <span className="text-gray-700 dark:text-gray-200 truncate">📦 {zippingFolder.name} paketleniyor…</span>
+            <span className="text-gray-500 dark:text-gray-400 shrink-0">%{Math.round(zippingFolder.pct)}</span>
+          </div>
+          <div className="h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+            <div className="h-full bg-violet-500 transition-all" style={{ width: `${zippingFolder.pct}%` }} />
+          </div>
+        </div>
+      )}
 
       {/* Yarım kalan transfer — dosyayı tekrar seç (sayfa yenilenmişse) */}
       {resumeRequest && (
