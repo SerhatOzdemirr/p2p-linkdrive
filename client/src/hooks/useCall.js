@@ -10,15 +10,12 @@ export function useCall({ dcReady, peerRef, sendEncrypted, registerMessageHandle
   const [remoteStream, setRemoteStream] = useState(null)
   const [error, setError]           = useState('')
   const [sharing, setSharing]       = useState(false) // ekran paylaşımı
-  const [captionsOn, setCaptionsOn] = useState(false) // benim konuşmam yazıya çevriliyor
-  const [remoteCaption, setRemoteCaption] = useState('') // karşı taraftan gelen altyazı
+  const [reactions, setReactions]   = useState([])    // uçan emoji reaksiyonları {id, emoji, x}
 
   const localStreamRef   = useRef(null)
   const incomingVideoRef = useRef(false)
   const screenStreamRef  = useRef(null)
-  const recognitionRef   = useRef(null)
-  const captionsOnRef    = useRef(false)
-  const captionTimerRef  = useRef(null)
+  const reactionSeq      = useRef(0)
 
   // Arama: eşleşmeyen (varsayılan) track'ler buraya gelir
   useEffect(() => {
@@ -46,71 +43,25 @@ export function useCall({ dcReady, peerRef, sendEncrypted, registerMessageHandle
 
   function endCallLocal() {
     stopScreenLocal()
-    stopRecognition()
     peerRef.current?.stopLocalTracks()
     cleanupLocal()
     setRemoteStream(null)
-    setRemoteCaption('')
+    setReactions([])
     setCallState('idle')
     setMuted(false)
     setCamOff(false)
   }
 
-  // ── Canlı altyazı (Web Speech API — kendi konuşmamı yazıya çevirip gönderirim) ──
-  function makeRecognition() {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition
-    if (!SR) return null
-    const rec = new SR()
-    rec.lang           = 'tr-TR'
-    rec.continuous     = true
-    rec.interimResults = true
-    rec.maxAlternatives = 1
-    rec.onresult = (e) => {
-      let text = ''
-      for (let i = e.resultIndex; i < e.results.length; i++) text += e.results[i][0].transcript
-      text = text.trim()
-      if (text) sendEncrypted({ type: 'CAPTION', text })
-    }
-    // Tanıma her durduğunda (duraklama/timeout) kısa gecikmeyle YENİDEN başlat
-    rec.onend = () => {
-      if (!captionsOnRef.current) return
-      setTimeout(() => {
-        if (!captionsOnRef.current) return
-        try { rec.start() } catch { /* zaten çalışıyorsa */ }
-      }, 250)
-    }
-    rec.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        setError('Mikrofon izni yok — altyazı açılamadnı.')
-        stopRecognition()
-      }
-      // 'no-speech' / 'network' / 'aborted' → onend restart eder
-    }
-    return rec
+  // ── Uçan emoji reaksiyonları ───────────────────────────────────────────────
+  function addReaction(emoji) {
+    const id = ++reactionSeq.current
+    const x  = 8 + Math.random() * 80 // % yatay konum
+    setReactions(r => [...r, { id, emoji, x }])
+    setTimeout(() => setReactions(r => r.filter(item => item.id !== id)), 2500)
   }
-
-  function startRecognition() {
-    const rec = makeRecognition()
-    if (!rec) { setError('Tarayıcı altyazıyı desteklemiyor (Chrome öner).'); return false }
-    recognitionRef.current = rec
-    captionsOnRef.current = true
-    try { rec.start() } catch {}
-    return true
-  }
-
-  function stopRecognition() {
-    captionsOnRef.current = false // onend restart etmesin
-    const rec = recognitionRef.current
-    recognitionRef.current = null
-    setCaptionsOn(false)
-    if (rec) { rec.onend = null; try { rec.abort() } catch {} }
-  }
-
-  function toggleCaptions() {
-    if (captionsOn) { stopRecognition(); sendEncrypted({ type: 'CAPTION', text: '' }); return }
-    if (!startRecognition()) return
-    captionsOnRef.current = true
-    setCaptionsOn(true)
+  function sendReaction(emoji) {
+    addReaction(emoji)
+    sendEncrypted({ type: 'REACTION', emoji })
   }
 
   // ── Aksiyonlar ────────────────────────────────────────────────────────────
@@ -218,21 +169,19 @@ export function useCall({ dcReady, peerRef, sendEncrypted, registerMessageHandle
     else if (msg.type === 'CALL_END') {
       endCallLocal()
     }
-    else if (msg.type === 'CAPTION') {
-      setRemoteCaption(msg.text || '')
-      clearTimeout(captionTimerRef.current)
-      if (msg.text) captionTimerRef.current = setTimeout(() => setRemoteCaption(''), 4000)
+    else if (msg.type === 'REACTION') {
+      addReaction(msg.emoji)
     }
   }, []) // eslint-disable-line
 
   useEffect(() => {
-    ['CALL_REQUEST', 'CALL_ACCEPT', 'CALL_END', 'CAPTION']
+    ['CALL_REQUEST', 'CALL_ACCEPT', 'CALL_END', 'REACTION']
       .forEach(t => registerMessageHandler(t, handleMessage))
   }, []) // eslint-disable-line
 
   return {
-    callState, withVideo, muted, camOff, sharing, captionsOn, remoteCaption,
+    callState, withVideo, muted, camOff, sharing, reactions,
     localStream, remoteStream, error,
-    startCall, acceptCall, declineCall, endCall, toggleMute, toggleCam, toggleScreenShare, toggleCaptions,
+    startCall, acceptCall, declineCall, endCall, toggleMute, toggleCam, toggleScreenShare, sendReaction,
   }
 }

@@ -1,10 +1,12 @@
 // components/Call.jsx — sesli/görüntülü arama UI (modern SVG ikonlar)
 import { useRef, useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import {
   IconMic, IconMicOff, IconVideo, IconVideoOff,
   IconPhone, IconPhoneOff, IconScreen, IconMaximize, IconMinimize,
 } from './icons.jsx'
+
+const REACTION_EMOJIS = ['❤️', '😂', '😮', '😍', '👏', '🔥', '👍', '🎉']
 
 function MediaTile({ stream, muted, label, mirror, showVideo, fill }) {
   const ref = useRef(null)
@@ -45,8 +47,8 @@ function CtrlBtn({ onClick, variant = 'gray', children, label }) {
 
 export default function Call({
   dcReady,
-  callState, withVideo, muted, camOff, sharing, captionsOn, remoteCaption, localStream, remoteStream, error,
-  startCall, acceptCall, declineCall, endCall, toggleMute, toggleCam, toggleScreenShare, toggleCaptions,
+  callState, withVideo, muted, camOff, sharing, reactions, localStream, remoteStream, error,
+  startCall, acceptCall, declineCall, endCall, toggleMute, toggleCam, toggleScreenShare, sendReaction,
 }) {
   const fsRef = useRef(null)
   const [isFs, setIsFs] = useState(false)
@@ -139,12 +141,39 @@ export default function Call({
               {isFs ? <IconMinimize /> : <IconMaximize />}
             </button>
 
-            {/* Canlı altyazı — karşı taraftan gelen konuşma metni */}
-            {remoteCaption && (
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[90%] px-3 py-1.5 rounded-lg bg-black/70 backdrop-blur text-white text-sm text-center leading-snug">
-                {remoteCaption}
-              </div>
-            )}
+            {/* Uçan emoji reaksiyonları */}
+            <div className="absolute inset-0 pointer-events-none overflow-hidden">
+              <AnimatePresence>
+                {reactions.map(r => (
+                  <motion.div
+                    key={r.id}
+                    initial={{ opacity: 0, y: 0, scale: 0.5 }}
+                    animate={{ opacity: [0, 1, 1, 0], y: -220, scale: 1.2, x: [0, 12, -12, 0] }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 2.4, ease: 'easeOut' }}
+                    style={{ left: `${r.x}%` }}
+                    className="absolute bottom-16 text-4xl"
+                  >
+                    {r.emoji}
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          </div>
+
+          {/* Emoji reaksiyon çubuğu */}
+          <div className="flex items-center justify-center gap-1 flex-wrap">
+            {REACTION_EMOJIS.map(e => (
+              <motion.button
+                key={e}
+                whileTap={{ scale: 0.7 }}
+                whileHover={{ scale: 1.2 }}
+                onClick={() => sendReaction(e)}
+                className="text-2xl p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              >
+                {e}
+              </motion.button>
+            ))}
           </div>
 
           {/* Kontrol çubuğu */}
@@ -160,9 +189,6 @@ export default function Call({
             )}
             <CtrlBtn onClick={toggleScreenShare} variant={sharing ? 'blue' : 'gray'} label={sharing ? 'Paylaşımı durdur' : 'Ekran paylaş'}>
               <IconScreen />
-            </CtrlBtn>
-            <CtrlBtn onClick={toggleCaptions} variant={captionsOn ? 'blue' : 'gray'} label={captionsOn ? 'Altyazıyı kapat' : 'Altyazı (konuşmamı yaz)'}>
-              <span className="text-[11px] font-bold tracking-tight">CC</span>
             </CtrlBtn>
             <CtrlBtn onClick={endCall} variant="danger" label="Bitir"><IconPhoneOff /></CtrlBtn>
           </div>

@@ -1,5 +1,5 @@
 // public/sw.js — basit PWA service worker (offline shell + runtime cache)
-const CACHE = 'linkdrive-v1'
+const CACHE = 'linkdrive-v2'
 const SHELL = ['/', '/index.html', '/logo.png', '/manifest.webmanifest']
 
 self.addEventListener('install', (e) => {
@@ -34,7 +34,12 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.match(request).then((cached) => {
       const fetchPromise = fetch(request).then((res) => {
-        if (res.ok) {
+        // Zehirlenme koruması: bir asset isteğine SPA fallback'i (index.html)
+        // text/html olarak dönebilir (Netlify /* → /index.html 200). Bunu
+        // JS/CSS adresi altında cache'lersek modül MIME hatası kalıcı olur.
+        const ct = res.headers.get('content-type') || ''
+        const isHtml = ct.includes('text/html')
+        if (res.ok && !isHtml) {
           const clone = res.clone()
           caches.open(CACHE).then((c) => c.put(request, clone))
         }
