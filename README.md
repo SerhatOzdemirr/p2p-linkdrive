@@ -8,10 +8,6 @@
 
 Dosyaların hiçbir sunucuya uğramaz — WebRTC DataChannel üzerinden doğrudan karşı tarafa, AES-GCM 256-bit ile şifrelenmiş olarak gider.
 
-[![Live Demo](https://img.shields.io/badge/Canlı_Demo-linkdrive.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://linkdrive.vercel.app)
-
-<br/>
-
 <a href="#-kullanılan-teknolojiler">
   <img src="https://skillicons.dev/icons?i=react,vite,tailwind,js,nodejs,express,docker,nginx,netlify,vercel&perline=10" alt="Tech stack" />
 </a>
@@ -55,8 +51,8 @@ Dosyaların hiçbir sunucuya uğramaz — WebRTC DataChannel üzerinden doğruda
 
 ![WebRTC](https://img.shields.io/badge/WebRTC-333333?style=for-the-badge&logo=webrtc&logoColor=white)
 ![Socket.io](https://img.shields.io/badge/Socket.io-010101?style=for-the-badge&logo=socketdotio&logoColor=white)
-![Web Crypto](https://img.shields.io/badge/Web_Crypto_API-AES--GCM_256-2E7D32?style=for-the-badge&logo=letsencrypt&logoColor=white)
-![IndexedDB](https://img.shields.io/badge/IndexedDB-FF6F00?style=for-the-badge&logo=databricks&logoColor=white)
+![Web Crypto](https://img.shields.io/badge/Web_Crypto_API-AES--GCM_256-2E7D32?style=for-the-badge)
+![IndexedDB](https://img.shields.io/badge/IndexedDB-FF6F00?style=for-the-badge)
 
 ### Backend (Sinyal Sunucusu)
 
@@ -66,10 +62,10 @@ Dosyaların hiçbir sunucuya uğramaz — WebRTC DataChannel üzerinden doğruda
 
 ### Kütüphaneler
 
-![PDF.js](https://img.shields.io/badge/PDF.js-EC1C24?style=for-the-badge&logo=adobeacrobatreader&logoColor=white)
-![JSZip](https://img.shields.io/badge/JSZip-4B5563?style=for-the-badge&logo=files&logoColor=white)
+![PDF.js](https://img.shields.io/badge/PDF.js-EC1C24?style=for-the-badge&logo=mozilla&logoColor=white)
+![JSZip](https://img.shields.io/badge/JSZip-4B5563?style=for-the-badge)
 ![heic2any](https://img.shields.io/badge/heic2any-HEIC→JPG-0EA5E9?style=for-the-badge&logo=webassembly&logoColor=white)
-![QR Code](https://img.shields.io/badge/react--qr--code-111111?style=for-the-badge&logo=qrcode&logoColor=white)
+![QR Code](https://img.shields.io/badge/react--qr--code-111111?style=for-the-badge&logo=react&logoColor=61DAFB)
 
 ### DevOps & Deploy
 
